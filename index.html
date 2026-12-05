@@ -1,106 +1,411 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Hours Overview Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External Throughput Planner – METI</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1d2330;--mu:#6b7385;--bd:#dfe3ea;--ac:#2f5bea;--fp:#eef3ff;--qa:#fff6e8;--ok:#157f3b;--bad:#c62828;--inp:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--tx:#e8ebf2;--mu:#9aa3b5;--bd:#2c3340;--ac:#6c8cff;--fp:#1e2a47;--qa:#3a2e1c;--ok:#4cc77a;--bad:#ff7b7b;--inp:#141922}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+.app{max-width:1250px;margin:0 auto}
+h1{font-size:20px;margin:0}.sub{color:var(--mu);font-size:12px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--ac)}button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tab.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.set{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.set label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}
+input,select{font:inherit;color:var(--tx);background:var(--inp);border:1px solid var(--bd);border-radius:6px;padding:5px 7px;min-width:0}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.set input{width:90px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:980px}
+th,td{border-bottom:1px solid var(--bd);padding:5px 6px;text-align:left;vertical-align:middle;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--mu)}
+tr.FP td{background:var(--fp)}tr.QA td{background:var(--qa)}
+td input.n{width:84px}td input.q{width:330px}td input[data-f=camp]{width:120px}
+.tm{display:flex;gap:4px;border-bottom:0}.tm select{width:98px}
+.b{font-weight:600}.pos{color:var(--ok)}.neg{color:var(--bad)}.mu{color:var(--mu)}
+.bar{display:flex;gap:8px;margin:10px 0}
+.sum td,.sum th{background:transparent!important}.sum{min-width:0}
+tr.tot td{font-weight:700;border-top:2px solid var(--bd)}
+tr.sub td{font-weight:600;background:var(--card)!important}
+.note{font-size:12px;color:var(--mu)}details summary{cursor:pointer;font-weight:600}
+td button{padding:2px 8px}
+td input[type=date]{width:140px}.set input[type=date]{width:150px}
+.set label.chk{flex-direction:row;align-items:center;gap:3px;color:var(--tx)}.set input[type=checkbox]{width:auto}
+.wd{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}.wd div{display:flex;gap:8px;flex-wrap:wrap}
+</style>
 </head>
 <body>
-    <div class="dashboard">
-
-        <!-- ──── Header ──── -->
-        <header class="header">
-            <div class="header-left">
-                <div class="header-logo">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                    </svg>
-                </div>
-                <div class="header-text">
-                    <h1 class="header-title">Hours Overview</h1>
-                    <p class="header-subtitle">Real-time tracking dashboard</p>
-                </div>
-            </div>
-            <div class="header-right">
-                <div class="live-indicator">
-                    <span class="live-dot"></span>
-                    <span class="live-text">Live</span>
-                </div>
-                <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
-                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="5"></circle>
-                        <line x1="12" y1="1" x2="12" y2="3"></line>
-                        <line x1="12" y1="21" x2="12" y2="23"></line>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                        <line x1="1" y1="12" x2="3" y2="12"></line>
-                        <line x1="21" y1="12" x2="23" y2="12"></line>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                    </svg>
-                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                    </svg>
-                </button>
-            </div>
-        </header>
-
-        <!-- ──── Tabs ──── -->
-        <nav id="tabs-nav" class="tabs-nav" role="tablist">
-            <div class="tabs-skeleton" id="tabs-skeleton">
-                <span class="skeleton-pill" style="width:120px"></span>
-                <span class="skeleton-pill" style="width:100px"></span>
-                <span class="skeleton-pill" style="width:110px"></span>
-                <span class="skeleton-pill" style="width:95px"></span>
-                <span class="skeleton-pill" style="width:105px"></span>
-            </div>
-        </nav>
-
-        <!-- ──── Summary Stats ──── -->
-        <section id="stats-bar" class="stats-bar" style="display:none"></section>
-
-        <!-- ──── Main Content ──── -->
-        <main class="main-content">
-
-            <!-- Loading -->
-            <div id="loading" class="loading-state">
-                <div class="loading-spinner">
-                    <div class="spinner-ring"></div>
-                    <div class="spinner-ring spinner-ring-inner"></div>
-                </div>
-                <div class="loading-text">
-                    <p class="loading-title">Loading Dashboard</p>
-                    <p class="loading-subtitle">Fetching real-time data from source...</p>
-                </div>
-                <div class="loading-bars">
-                    <span class="skeleton-bar"></span>
-                    <span class="skeleton-bar" style="width:80%"></span>
-                    <span class="skeleton-bar" style="width:60%"></span>
-                </div>
-            </div>
-
-            <!-- Error -->
-            <div id="error-state" class="error-state" style="display:none">
-                <div class="error-icon">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                </div>
-                <p class="error-title">Unable to Load Data</p>
-                <p class="error-message" id="error-message"></p>
-                <button id="retry-btn" class="retry-btn">Retry</button>
-            </div>
-
-            <!-- Cards Grid -->
-            <div id="cards-grid" class="cards-grid" style="display:none"></div>
-
-        </main>
+<div class="app">
+  <div class="top">
+    <div><h1>External Throughput Planner</h1><div class="sub">METI – LiDAR &amp; Lane Line · FP / QA capacity &amp; headcount planning</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="exp">Export JSON</button>
+      <button id="imp">Import JSON</button>
+      <button id="rst">Reset to sheet defaults</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
+  </div>
 
-    <script src="script.js"></script>
+  <div class="card">
+    <div class="set">
+      <label>Weeks in period<input type="number" id="s-weeks" min="0.1" step="any"></label>
+      <label>Hours / day<input type="number" id="s-hoursPerDay" min="0.1" step="any"></label>
+      <label>Start date<input type="date" id="s-start"></label>
+      <label>Default due date<input type="date" id="s-due"></label>
+      <div class="wd">Staff available per weekday <span id="dhi"></span><div>
+        <label>Sun<input type="number" min="0" step="1" data-dh="0"></label><label>Mon<input type="number" min="0" step="1" data-dh="1"></label><label>Tue<input type="number" min="0" step="1" data-dh="2"></label><label>Wed<input type="number" min="0" step="1" data-dh="3"></label><label>Thu<input type="number" min="0" step="1" data-dh="4"></label><label>Fri<input type="number" min="0" step="1" data-dh="5"></label><label>Sat<input type="number" min="0" step="1" data-dh="6"></label>
+      </div></div>
+      <label>Utilization %<input type="number" id="s-util" min="1" max="100" step="any"></label>
+      <div class="note" style="max-width:420px">Hours/day and utilization apply only to rows entered as <b>time per task</b>. Rows entered as <b>tasks / day</b> are used as-is (like the Lane Line tab).</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:6px">Total workforce <span class="note">(fixed for now – editable if it changes) · <span id="wtot"></span></span></div>
+    <div class="set">
+      <label>LIDAR – FP<input type="number" min="0" step="1" data-w="LIDAR|FP"></label>
+      <label>LIDAR – QA<input type="number" min="0" step="1" data-w="LIDAR|QA"></label>
+      <label>Lane Line – FP<input type="number" min="0" step="1" data-w="Lane Line|FP"></label>
+      <label>Lane Line – QA<input type="number" min="0" step="1" data-w="Lane Line|QA"></label>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab" data-tab="LIDAR">LIDAR</button>
+    <button class="tab" data-tab="Lane Line">Lane Line</button>
+    <button class="tab" data-tab="Assigned">Assigned Queues</button>
+  </div>
+
+  <div id="view"></div>
+
+  <div class="card">
+    <details>
+      <summary>How it calculates</summary>
+      <div class="note" style="margin-top:8px">
+        <b>Time per task rows:</b> tasks/person/day = (hours/day × utilization) ÷ time per task (hrs, or min ÷ 60).<br>
+        <b>Tasks/day rows:</b> tasks/person/day = the value you enter.<br>
+        <b>Tasks per person (period)</b> = tasks/person/day × weekly attendance factor (Σ daily staff ÷ workforce, 5 by default) × weeks.<br>
+        <b>Capacity</b> = headcount × tasks per person (period). &nbsp; <b>Required headcount</b> = ROUNDUP(target tasks ÷ tasks per person). &nbsp; <b>Gap</b> = capacity − target.<br>
+        <b>Daily staffing:</b> on each weekday only part of the workforce is in, so that day's capacity = headcount × tasks/person/day × (staff that day ÷ total workforce). By default 660 work each Sun–Thu, 545 on Sat and 100 on Fri, i.e. 3,945 person-days = 789 × 5.<br>
+        <b>Days to finish</b> = working days (days with staff) from the start date until cumulative capacity reaches the target. <b>Finish date</b> = the day that happens. <b>Status</b> compares it with the row's due date (or the default due date). <b>HC needed for due</b> = minimum headcount that finishes by the due date.<br>
+        Defaults reproduce the Excel sheet exactly (8 h × 5 days × 75% for LIDAR; 8.5 / 23 / 6 / 20 tasks/day for Lane Line).
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var KEY='meti_throughput_planner_v1', MODS=['LIDAR','Lane Line'];
+var DEF={
+  settings:{weeks:1,hoursPerDay:8,util:75,start:ds(new Date()),due:'',dayHC:[660,660,660,660,660,100,545]},
+  workforce:{'LIDAR':{FP:480,QA:98},'Lane Line':{FP:151,QA:60}},
+  nid:9,
+  rows:[
+    {id:1,mod:'LIDAR',camp:'SC3 3D only',queue:'sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4@2.1.0',frames:100,stage:'FP',value:'4.3',unit:'hrs',hc:'400',target:''},
+    {id:2,mod:'LIDAR',camp:'SC3 3D only',queue:'sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4@2.1.0',frames:100,stage:'QA',value:'46.94',unit:'min',hc:'65',target:''},
+    {id:3,mod:'LIDAR',camp:'SC3 V4 2.0',queue:'sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.1.0',frames:200,stage:'FP',value:'8.41',unit:'hrs',hc:'83',target:''},
+    {id:4,mod:'LIDAR',camp:'SC3 V4 2.0',queue:'sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.1.0',frames:200,stage:'QA',value:'60.91',unit:'min',hc:'30',target:''},
+    {id:5,mod:'Lane Line',camp:'SC3 Lane only',queue:'sc3_full_scene_lanes_only__sc3_full_scene_lanes_100frames_v4@2.0.0',frames:100,stage:'FP',value:'8.5',unit:'tpd',hc:'111',target:''},
+    {id:6,mod:'Lane Line',camp:'SC3 Lane only',queue:'sc3_full_scene_lanes_only__sc3_full_scene_lanes_100frames_v4@2.0.0',frames:100,stage:'QA',value:'23',unit:'tpd',hc:'40',target:''},
+    {id:7,mod:'Lane Line',camp:'SC3 V4 2.0',queue:'sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.1.0',frames:200,stage:'FP',value:'6',unit:'tpd',hc:'40',target:''},
+    {id:8,mod:'Lane Line',camp:'SC3 V4 2.0',queue:'sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.1.0',frames:200,stage:'QA',value:'20',unit:'tpd',hc:'20',target:''}
+  ]
+};
+var UNITS=[['hrs','hrs / task'],['min','min / task'],['tpd','tasks / day']];
+var S=load(), tab='LIDAR';
+
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function load(){
+  try{var j=JSON.parse(localStorage.getItem(KEY));var v=sanitize(j);if(v)return v}catch(e){}
+  return clone(DEF);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function num(v,d){var n=parseFloat(v);return isFinite(n)?n:d}
+function sanitize(j){
+  if(!j||!Array.isArray(j.rows)||!j.settings)return null;
+  var st=j.settings,out={settings:{
+    weeks:num(st.weeks,1)>0?num(st.weeks,1):1,
+    hoursPerDay:num(st.hoursPerDay,8)>0?num(st.hoursPerDay,8):8,
+    start:vd(st.start)||ds(new Date()),due:vd(st.due),dayHC:dhArr(st.dayHC),
+    util:Math.min(100,num(st.util,75)>0?num(st.util,75):75)},rows:[],nid:1};
+  var w=j.workforce||{};
+  function g(m,s){var d=DEF.workforce[m][s],x=w[m]&&w[m][s];x=num(x,d);return x>=0?x:d}
+  out.workforce={'LIDAR':{FP:g('LIDAR','FP'),QA:g('LIDAR','QA')},'Lane Line':{FP:g('Lane Line','FP'),QA:g('Lane Line','QA')}};
+  j.rows.forEach(function(r){
+    if(!r||MODS.indexOf(r.mod)<0||(r.stage!=='FP'&&r.stage!=='QA'))return;
+    out.rows.push({id:out.nid++,mod:r.mod,camp:String(r.camp==null?'':r.camp),queue:String(r.queue==null?'':r.queue),
+      frames:num(r.frames,100),stage:r.stage,value:r.value==null?'':String(r.value),
+      unit:['hrs','min','tpd'].indexOf(r.unit)>=0?r.unit:'hrs',hc:r.hc==null?'':String(r.hc),target:r.target==null?'':String(r.target),due:vd(r.due)});
+  });
+  return out;
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(n){return isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:2}):'–'}
+function $(s){return document.querySelector(s)}
+function byId(id){for(var i=0;i<S.rows.length;i++)if(S.rows[i].id===id)return S.rows[i];return null}
+
+/* ---------- calculation ---------- */
+function parseD(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]);return isNaN(d.getTime())?null:d}
+function ds(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function vd(s){return parseD(s)?s:''}
+function fmtD(d){return d.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})}
+function dhArr(a){var d=[660,660,660,660,660,100,545];if(!Array.isArray(a)||a.length!==7)return d;var o=a.map(function(x){return parseFloat(x)});return(o.every(function(x){return isFinite(x)&&x>=0})&&o.some(function(x){return x>0}))?o:d}
+function wfTotal(){var w=S.workforce;return w.LIDAR.FP+w.LIDAR.QA+w['Lane Line'].FP+w['Lane Line'].QA}
+function fac(d){var t=wfTotal();return t>0?S.settings.dayHC[d.getDay()]/t:0}
+function wkF(){var t=wfTotal(),s=0;if(t<=0)return 0;S.settings.dayHC.forEach(function(x){s+=x});return s/t}
+function isWork(d){return fac(d)>0}
+function sumF(a,b){if(b<a)return 0;var d=new Date(a),s=0;for(var i=0;i<5000&&d<=b;i++){s+=fac(d);d.setDate(d.getDate()+1)}return s}
+function workBetween(a,b){if(b<a)return 0;var d=new Date(a),c=0;for(var i=0;i<5000&&d<=b;i++){if(isWork(d))c++;d.setDate(d.getDate()+1)}return c}
+function finDate(start,base,T){
+  if(T<=0)return new Date(start);
+  var W=base*wkF();if(!(W>0))return null;
+  var d=new Date(start),done=0,skip=Math.floor(T/W)-1;
+  if(skip*7>3650)return null;
+  if(skip>0){d.setDate(d.getDate()+skip*7);done=skip*W}
+  for(var i=0;i<3000;i++){var f=fac(d);if(f>0){done+=base*f;if(done>=T-1e-6)return d}d.setDate(d.getDate()+1)}
+  return null;
+}
+function perDay(r){
+  var v=num(r.value,0);if(!(v>0))return 0;
+  if(r.unit==='tpd')return v;
+  var h=S.settings.hoursPerDay*S.settings.util/100;
+  return r.unit==='min'?h/(v/60):h/v;
+}
+function calc(r){
+  var p1=perDay(r),pp=p1*wkF()*S.settings.weeks;
+  var hc=Math.max(0,num(r.hc,0)),cap=hc*pp;
+  var t=(r.target===''||r.target==null)?null:num(r.target,null);
+  var c={pp:pp,hc:hc,cap:cap,t:t,
+    req:(t!=null&&pp>0)?Math.ceil(t/pp-1e-9):null,
+    reqX:(t!=null&&pp>0)?t/pp:null,
+    gap:t!=null?cap-t:null};
+  var base=hc*p1,start=parseD(S.settings.start),due=parseD(r.due||S.settings.due);
+  if(t!=null&&base>0&&start){
+    var f=finDate(start,base,t);
+    if(f){c.fin=f;c.days=workBetween(start,f);c.cal=Math.round((f-start)/86400000)+1}
+  }
+  c.due=due;
+  if(due&&start){
+    c.pastStart=due<start;
+    var fs=sumF(start,due);c.capDue=base*fs;
+    if(t!=null&&base>0){c.late=c.capDue<t-1e-6;c.short=t-c.capDue}
+    if(t!=null&&p1>0)c.reqDue=fs>0?Math.ceil(t/(p1*fs)-1e-9):null;
+  }
+  return c;
+}
+function statHTML(c){
+  if(c.t==null||!c.due)return '';
+  if(!parseD(S.settings.start))return '<span class="mu">Set start date</span>';
+  if(c.pastStart)return '<span class="neg">Due before start</span>';
+  if(c.days==null)return '<span class="neg">No HC / rate</span>';
+  if(!c.fin)return '<span class="neg">Too long to schedule</span>';
+  var cd=Math.round((c.fin-c.due)/86400000),
+      nw=fac(c.due)>0?'':' <span class="mu">· '+fmtD(c.due)+' has no staff scheduled</span>';
+  if(c.late)return '<span class="neg">Late · due '+fmtD(c.due)+', finishes '+fmtD(c.fin)+' ('+fmt(cd)+' day(s) after due, '+fmt(c.short)+' tasks still open at due)</span>'+nw;
+  return '<span class="pos">On time · '+(cd===0?'finishes on the due date':'finishes '+fmt(-cd)+' day(s) before due')+'</span> <span class="mu">('+fmt(c.capDue-c.t)+' tasks spare)</span>'+nw;
+}
+function agg(rows){
+  var a={hc:0,cap:0,t:0,req:0,gap:0,hasT:false};
+  rows.forEach(function(r){var c=calc(r);a.hc+=c.hc;a.cap+=c.cap;
+    if(c.t!=null){a.hasT=true;a.t+=c.t;a.gap+=c.gap;if(c.req!=null)a.req+=c.req}});
+  return a;
+}
+function gapHTML(g){return g==null?'':'<span class="'+(g>=0?'pos':'neg')+'">'+(g>=0?'+':'')+fmt(g)+'</span>'}
+
+/* ---------- rendering ---------- */
+function opts(list,sel){return list.map(function(o){var v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;
+  return '<option value="'+v+'"'+(v===sel?' selected':'')+'>'+l+'</option>'}).join('')}
+function rowHTML(r){
+  return '<tr data-id="'+r.id+'" class="'+r.stage+'">'+
+  '<td><input data-f="camp" value="'+esc(r.camp)+'"></td>'+
+  '<td><input data-f="queue" class="q" value="'+esc(r.queue)+'"></td>'+
+  '<td><input data-f="frames" class="n" type="number" min="1" step="any" value="'+esc(r.frames)+'"></td>'+
+  '<td><select data-f="stage">'+opts(['FP','QA'],r.stage)+'</select></td>'+
+  '<td><div class="tm"><input data-f="value" class="n" type="number" min="0" step="any" value="'+esc(r.value)+'"><select data-f="unit">'+opts(UNITS,r.unit)+'</select></div></td>'+
+  '<td><input data-f="hc" class="n" type="number" min="0" step="any" value="'+esc(r.hc)+'"></td>'+
+  '<td data-c="pp" class="mu"></td><td data-c="cap" class="b"></td>'+
+  '<td><input data-f="target" class="n" type="number" min="0" step="any" placeholder="optional" value="'+esc(r.target)+'"></td>'+
+  '<td data-c="req"></td><td data-c="gap"></td><td data-c="days"></td><td data-c="fin"></td>'+
+  '<td><input data-f="due" type="date" value="'+esc(r.due)+'"></td><td data-c="stat"></td><td data-c="rdue"></td>'+
+  '<td><button data-del="1" title="Delete row">✕</button></td></tr>';
+}
+function render(){
+  var tabs=document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===tab);
+  if(tab==='Assigned'){
+    $('#view').innerHTML='<div class="card wrap"><div id="sum"></div></div><div class="bar"><button id="csv">Export CSV</button></div><div class="card wrap"><div id="asg"></div></div>';
+    update();return;
+  }
+  var rows=S.rows.filter(function(r){return r.mod===tab}).map(rowHTML).join('');
+  $('#view').innerHTML='<div class="card wrap"><div id="sum"></div></div>'+
+   '<div class="bar"><button class="pri" data-add="pair">+ Add queue (FP + QA)</button><button data-add="row">+ Add row</button></div>'+
+   '<div class="card wrap"><table><thead><tr><th>Campaign</th><th>Queue</th><th>Frames</th><th>Stage</th><th>Time / rate per task</th><th>Headcount</th><th>Tasks / person</th><th>Capacity (tasks)</th><th>Target tasks</th><th>Required HC</th><th>Gap</th><th>Days to finish</th><th>Finish date</th><th>Due date</th><th>Status vs due</th><th>HC needed for due</th><th></th></tr></thead><tbody id="tb">'+
+   (rows||'<tr><td colspan="17" class="mu">No rows yet – add a queue.</td></tr>')+'</tbody></table></div>';
+  update();
+}
+function setC(tr,k,h){var el=tr.querySelector('[data-c="'+k+'"]');if(el)el.innerHTML=h}
+function update(){
+  if(tab==='Assigned'){renderAssigned();return}
+  var trs=document.querySelectorAll('#tb tr[data-id]');
+  for(var i=0;i<trs.length;i++){
+    var r=byId(parseInt(trs[i].getAttribute('data-id'),10));if(!r)continue;
+    var c=calc(r);trs[i].className=r.stage;
+    setC(trs[i],'pp',c.pp>0?fmt(c.pp):'–');
+    setC(trs[i],'cap',c.pp>0?fmt(c.cap):'–');
+    setC(trs[i],'req',c.req==null?'':'<b>'+fmt(c.req)+'</b> <span class="mu">('+fmt(c.reqX)+')</span>');
+    setC(trs[i],'gap',c.pp>0?gapHTML(c.gap):'');
+    setC(trs[i],'days',c.days==null?'':'<b>'+fmt(c.days)+'</b> <span class="mu">working day(s) · '+fmt(c.cal)+' calendar</span>');
+    setC(trs[i],'fin',c.fin?fmtD(c.fin):(c.t!=null?'–':''));
+    setC(trs[i],'stat',statHTML(c));
+    setC(trs[i],'rdue',c.reqDue==null?'':'<b>'+fmt(c.reqDue)+'</b>');
+  }
+  renderSum(tab);
+}
+function wf(m,s){var w=S.workforce[m];return s?w[s]:w.FP+w.QA}
+function freeHTML(v){return '<span class="'+(v>=0?'pos':'neg')+'">'+(v>=0?'+':'')+fmt(v)+'</span>'}
+function sumRow(label,a,w,cls){
+  return '<tr class="'+(cls||'')+'"><td>'+label+'</td><td>'+fmt(w)+'</td><td>'+fmt(a.hc)+'</td><td>'+freeHTML(w-a.hc)+'</td><td>'+fmt(a.cap)+'</td><td>'+(a.hasT?fmt(a.t):'')+'</td><td>'+(a.hasT?fmt(a.req):'')+'</td><td>'+(a.hasT?freeHTML(w-a.req):'')+'</td><td>'+(a.hasT?gapHTML(a.gap):'')+'</td></tr>';
+}
+function renderSum(mod){
+  var rs=S.rows.filter(function(r){return r.mod===mod});
+  var fp=rs.filter(function(r){return r.stage==='FP'}),qa=rs.filter(function(r){return r.stage==='QA'});
+  $('#sum').innerHTML='<table class="sum"><thead><tr><th>'+esc(mod)+' summary ('+fmt(S.settings.weeks)+' wk)</th><th>Workforce</th><th>Assigned HC</th><th>Unassigned (+) / Over (−)</th><th>Capacity (tasks)</th><th>Target</th><th>Required HC</th><th>Workforce − Required</th><th>Gap</th></tr></thead><tbody>'+
+    sumRow('FP',agg(fp),wf(mod,'FP'))+sumRow('QA',agg(qa),wf(mod,'QA'))+sumRow('Total',agg(rs),wf(mod),'tot')+'</tbody></table>'+deliveryHTML(rs,fp,qa);
+}
+function dRow(label,rs){
+  var n=0,tt=0,md=null,mf=null,late=0,ok=0,bad=0,nod=0;
+  rs.forEach(function(r){var c=calc(r);if(c.t==null)return;n++;tt+=c.t;
+    if(c.days==null){if(parseD(S.settings.start))bad++;return}
+    if(md==null||c.days>md)md=c.days;
+    if(c.fin&&(mf==null||c.fin>mf))mf=c.fin;
+    if(!c.due)nod++;else if(c.late===true||c.pastStart)late++;else if(c.late===false)ok++;});
+  return '<tr><td>'+label+'</td><td>'+n+'</td><td>'+(n?fmt(tt):'')+'</td><td>'+(md==null?'':fmt(md)+' working days')+'</td><td>'+(mf?fmtD(mf):'')+'</td><td>'+
+    (ok?'<span class="pos">'+ok+' on time</span> ':'')+(late?'<span class="neg">'+late+' late</span> ':'')+(bad?'<span class="neg">'+bad+' no HC/rate</span> ':'')+(nod?'<span class="mu">'+nod+' no due date</span>':'')+'</td></tr>';
+}
+function deliveryHTML(rs,fp,qa){
+  return '<table class="sum" style="margin-top:12px"><thead><tr><th>Delivery (start '+(parseD(S.settings.start)?fmtD(parseD(S.settings.start)):'not set')+')</th><th>Rows with target</th><th>Total target</th><th>Longest time to finish</th><th>Latest finish</th><th>Status vs due</th></tr></thead><tbody>'+
+    dRow('FP',fp)+dRow('QA',qa)+dRow('Total',rs)+'</tbody></table>';
+}
+function renderAssigned(){
+  var h='<table class="sum"><thead><tr><th>Summary</th><th>Workforce</th><th>Assigned users</th><th>Unassigned (+) / Over (−)</th><th>Total tasks to be delivered</th></tr></thead><tbody>',groups=[];
+  MODS.forEach(function(m){
+    var t={hc:0,cap:0};
+    ['FP','QA'].forEach(function(s){
+      var rs=S.rows.filter(function(r){return r.mod===m&&r.stage===s}),a=agg(rs);groups.push({m:m,s:s,rs:rs,a:a});
+      h+='<tr><td>Total '+esc(m)+' – '+s+'</td><td>'+fmt(wf(m,s))+'</td><td>'+fmt(a.hc)+'</td><td>'+freeHTML(wf(m,s)-a.hc)+'</td><td>'+fmt(a.cap)+'</td></tr>';t.hc+=a.hc;t.cap+=a.cap;
+    });
+    h+='<tr class="tot"><td>Total '+esc(m)+' (FP + QA)</td><td>'+fmt(wf(m))+'</td><td>'+fmt(t.hc)+'</td><td>'+freeHTML(wf(m)-t.hc)+'</td><td></td></tr>';
+  });
+  var g=agg(S.rows);
+  h+='<tr class="tot"><td>Grand total (LIDAR + Lane Line)</td><td>'+fmt(wf('LIDAR')+wf('Lane Line'))+'</td><td>'+fmt(g.hc)+'</td><td>'+freeHTML(wf('LIDAR')+wf('Lane Line')-g.hc)+'</td><td></td></tr></tbody></table>';
+  $('#sum').innerHTML=h;
+  var d='<table><thead><tr><th>Modality</th><th>Stage</th><th>Campaign</th><th>Segment size</th><th>Assigned users</th><th>Queue</th><th>Capacity (tasks)</th></tr></thead><tbody>';
+  groups.forEach(function(gr){
+    gr.rs.forEach(function(r){var c=calc(r);
+      d+='<tr><td>'+esc(gr.m)+'</td><td>'+gr.s+'</td><td>'+esc(r.camp)+'</td><td>'+fmt(num(r.frames,0))+' frames</td><td>'+fmt(c.hc)+'</td><td>'+esc(r.queue)+'</td><td>'+(c.pp>0?fmt(c.cap):'–')+'</td></tr>'});
+    d+='<tr class="sub"><td colspan="4">Total '+esc(gr.m)+' – '+gr.s+'</td><td>'+fmt(gr.a.hc)+'</td><td></td><td>'+fmt(gr.a.cap)+'</td></tr>';
+  });
+  $('#asg').innerHTML=d+'</tbody></table>';
+}
+
+/* ---------- events ---------- */
+$('#view').addEventListener('input',function(e){
+  var el=e.target,f=el.getAttribute('data-f'),tr=el.closest('tr');if(!f||!tr)return;
+  var r=byId(parseInt(tr.getAttribute('data-id'),10));if(!r)return;
+  r[f]=(f==='frames')?num(el.value,0):el.value;
+  save();update();
+});
+$('#view').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-del')){
+    var id=parseInt(b.closest('tr').getAttribute('data-id'),10);
+    S.rows=S.rows.filter(function(r){return r.id!==id});save();render();return;
+  }
+  var add=b.getAttribute('data-add');
+  if(add){
+    var lid=tab==='LIDAR';
+    var mk=function(stage){return{id:S.nid++,mod:tab,camp:'',queue:'',frames:100,stage:stage,value:'',unit:lid?(stage==='FP'?'hrs':'min'):'tpd',hc:'',target:'',due:''}};
+    if(add==='pair'){S.rows.push(mk('FP'),mk('QA'))}else{S.rows.push(mk('FP'))}
+    save();render();return;
+  }
+  if(b.id==='csv')exportCSV();
+});
+document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){tab=b.getAttribute('data-tab');render()})});
+['weeks','hoursPerDay','util'].forEach(function(k){
+  $('#s-'+k).addEventListener('input',function(e){
+    var v=parseFloat(e.target.value);
+    if(!(v>0))return;
+    if(k==='util')v=Math.min(100,v);
+    S.settings[k]=v;save();update();
+  });
+});
+function wTot(){var a=S.workforce.LIDAR,b=S.workforce['Lane Line'];$('#wtot').textContent='LIDAR '+fmt(a.FP+a.QA)+' · Lane Line '+fmt(b.FP+b.QA)+' · Total '+fmt(a.FP+a.QA+b.FP+b.QA);dhInfo()}
+function syncSettings(){
+  ['weeks','hoursPerDay','util','start','due'].forEach(function(k){$('#s-'+k).value=S.settings[k]});
+  document.querySelectorAll('[data-dh]').forEach(function(el){el.value=S.settings.dayHC[+el.getAttribute('data-dh')]});
+  dhInfo();
+  document.querySelectorAll('[data-w]').forEach(function(el){var p=el.getAttribute('data-w').split('|');el.value=S.workforce[p[0]][p[1]]});
+  wTot();
+}
+document.querySelectorAll('[data-w]').forEach(function(el){
+  el.addEventListener('input',function(){
+    var p=el.getAttribute('data-w').split('|'),v=parseFloat(el.value);
+    if(!(v>=0))return;
+    S.workforce[p[0]][p[1]]=v;save();wTot();update();
+  });
+});
+
+['start','due'].forEach(function(k){
+  $('#s-'+k).addEventListener('input',function(e){S.settings[k]=vd(e.target.value);save();update()});
+});
+function dhInfo(){
+  var s=0;S.settings.dayHC.forEach(function(x){s+=x});var t=wfTotal();
+  $('#dhi').textContent='(Σ '+fmt(s)+' person-days/week'+(t>0?' ÷ '+fmt(t)+' workforce = '+fmt(s/t)+' days per person':'')+')';
+}
+document.querySelectorAll('[data-dh]').forEach(function(el){
+  el.addEventListener('input',function(){
+    var v=parseFloat(el.value);if(!(v>=0))return;
+    S.settings.dayHC[+el.getAttribute('data-dh')]=v;dhInfo();save();update();
+  });
+});
+function download(name,text,type){
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));
+  a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+}
+function exportCSV(){
+  var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};
+  var out=[['Modality','Stage','Campaign','Segment size (frames)','Assigned users','Queue','Capacity (tasks)'].map(q).join(',')];
+  MODS.forEach(function(m){['FP','QA'].forEach(function(s){
+    S.rows.filter(function(r){return r.mod===m&&r.stage===s}).forEach(function(r){var c=calc(r);
+      out.push([m,s,r.camp,r.frames,c.hc,r.queue,Math.round(c.cap*100)/100].map(q).join(','))})})});
+  download('assigned_queues.csv','\ufeff'+out.join('\r\n'),'text/csv;charset=utf-8');
+}
+$('#exp').addEventListener('click',function(){download('throughput_planner.json',JSON.stringify(S,null,2),'application/json')});
+$('#imp').addEventListener('click',function(){$('#file').click()});
+$('#file').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{var v=sanitize(JSON.parse(rd.result));if(!v)throw 0;S=v;save();syncSettings();render()}
+    catch(x){alert('Invalid file – could not import.')}
+    e.target.value='';
+  };
+  rd.readAsText(f);
+});
+$('#rst').addEventListener('click',function(){
+  if(confirm('Reset everything to the original sheet values?')){S=clone(DEF);save();syncSettings();render()}
+});
+
+syncSettings();render();
+})();
+</script>
 </body>
 </html>
