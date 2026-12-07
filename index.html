@@ -37,6 +37,10 @@ td button{padding:2px 8px}
 td input[type=date]{width:140px}.set input[type=date]{width:150px}
 .set label.chk{flex-direction:row;align-items:center;gap:3px;color:var(--tx)}.set input[type=checkbox]{width:auto}
 .wd{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}.wd div{display:flex;gap:8px;flex-wrap:wrap}
+.pk{display:flex;flex-direction:column;gap:4px}
+td select[data-f=campSel]{width:190px}td select[data-f=queueSel]{width:340px}
+td .pk input{width:100%}select{text-overflow:ellipsis}
+.msg{font-size:12px;margin-top:6px}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -71,6 +75,18 @@ td input[type=date]{width:140px}.set input[type=date]{width:150px}
       <label>Lane Line – FP<input type="number" min="0" step="1" data-w="Lane Line|FP"></label>
       <label>Lane Line – QA<input type="number" min="0" step="1" data-w="Lane Line|QA"></label>
     </div>
+  </div>
+
+  <div class="card" id="pl">
+    <div style="font-weight:600;margin-bottom:6px">Projects list <span class="note">(feeds the Campaign &amp; Queue dropdowns – from the “Active Projects” sheet)</span></div>
+    <div class="set">
+      <div class="note" id="pl-info" style="max-width:560px"></div>
+      <button id="pl-refresh">Refresh from Google Sheet</button>
+      <button id="pl-import">Import file (.xlsx / .csv)</button>
+      <label class="chk"><input type="checkbox" id="pl-incl">Include completed projects</label>
+      <input type="file" id="pl-file" accept=".xlsx,.csv,text/csv" hidden>
+    </div>
+    <div class="msg" id="pl-msg"></div>
   </div>
 
   <div class="card" id="gs" hidden>
@@ -146,7 +162,7 @@ function sanitize(j){
     if(!r||MODS.indexOf(r.mod)<0||(r.stage!=='FP'&&r.stage!=='QA'))return;
     out.rows.push({id:out.nid++,mod:r.mod,camp:String(r.camp==null?'':r.camp),queue:String(r.queue==null?'':r.queue),
       frames:num(r.frames,100),stage:r.stage,value:r.value==null?'':String(r.value),
-      unit:['hrs','min','tpd'].indexOf(r.unit)>=0?r.unit:'hrs',hc:r.hc==null?'':String(r.hc),target:r.target==null?'':String(r.target),due:vd(r.due)});
+      unit:['hrs','min','tpd'].indexOf(r.unit)>=0?r.unit:'hrs',hc:r.hc==null?'':String(r.hc),target:r.target==null?'':String(r.target),due:vd(r.due),cm:!!r.cm,qm:!!r.qm});
   });
   return out;
 }
@@ -228,8 +244,8 @@ function opts(list,sel){return list.map(function(o){var v=Array.isArray(o)?o[0]:
   return '<option value="'+v+'"'+(v===sel?' selected':'')+'>'+l+'</option>'}).join('')}
 function rowHTML(r){
   return '<tr data-id="'+r.id+'" class="'+r.stage+'">'+
-  '<td><input data-f="camp" value="'+esc(r.camp)+'"></td>'+
-  '<td><input data-f="queue" class="q" value="'+esc(r.queue)+'"></td>'+
+  '<td>'+campCell(r)+'</td>'+
+  '<td>'+queueCell(r)+'</td>'+
   '<td><input data-f="frames" class="n" type="number" min="1" step="any" value="'+esc(r.frames)+'"></td>'+
   '<td><select data-f="stage">'+opts(['FP','QA'],r.stage)+'</select></td>'+
   '<td><div class="tm"><input data-f="value" class="n" type="number" min="0" step="any" value="'+esc(r.value)+'"><select data-f="unit">'+opts(UNITS,r.unit)+'</select></div></td>'+
@@ -323,6 +339,7 @@ function renderAssigned(){
 $('#view').addEventListener('input',function(e){
   var el=e.target,f=el.getAttribute('data-f'),tr=el.closest('tr');if(!f||!tr)return;
   var r=byId(parseInt(tr.getAttribute('data-id'),10));if(!r)return;
+  if(f==='campSel'||f==='queueSel'){handlePick(r,f,el.value);return}
   r[f]=(f==='frames')?num(el.value,0):el.value;
   save();update();
 });
@@ -383,6 +400,157 @@ function download(name,text,type){
   a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
   setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
 }
+
+/* ---------- Projects list (Campaign / Queue dropdowns) ---------- */
+var GS={id:'1XnMXUh3wUFttT5UX9omQaZgSXt35nB5WayyUc3wQ4lw',gid:'1242766068'};
+var PROJ_DEFAULT={"ts":1796631382919,"rows":[{"p":"SC3 3D only","s":"Active","m":"Lidar (FP+QA)","q":["sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4@2.1.0","sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4_em4@2.1.0"]},{"p":"Alpine-Highway","s":"Active","m":"Lidar (FP+QA)","q":["alpine_sc3_full_scene_lane_3d_v4__sc3_full_scene_3d_v4_em4@2.2.0","alpine_sc3_full_scene_lane_3d_v4__sc3_full_scene_3d_100frames_v4@2.1.0","alpine_sc3_full_scene_lane_3d_v4__sc3_full_scene_3d_v4@2.1.0"]},{"p":"Sc3 Lane only","s":"Active","m":"Lane (FP +QA)","q":["sc3_full_scene_lanes_only__sc3_full_scene_lanes_100frames_v4_em4@2.0.0","sc3_full_scene_lanes_only__sc3_full_scene_lanes_100frames_v4@2.0.0","sc3_full_scene_lanes_only_v3__sc3_full_scene_lanes_100frames_v3@2.0.0"]},{"p":"SC3 V4 2.0","s":"Active","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"SC V3 2.0","s":"Active","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["sc3_full_scene_lanes_3d_v3__sc3_full_scene_lanes_3d_v3@2.1.0"]},{"p":"SC3 3d only","s":"Backup","m":"Lidar FP+QA","q":["sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4@2.0.0","sc3_full_scene_3d_only__sc3_full_scene_3d_v4@2.0.0"]},{"p":"SC3 V4 & v3 2.0","s":"Backup","m":"Lidar Labeling (FP+QA)","q":["sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_v4@2.0.0","sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d_100frames_v4@2.0.0","sc3_full_scene_lanes_3d_v4__sc3_full_scene_lanes_3d__100frames_v3@2.0.0"]},{"p":"SC3 Alpine","s":"Backup","m":"Lidar Labeling (FP+QA)","q":["alpine_sc3_full_scene_lane_3d_v4","alpine_sc3_full_scene_lane_3d_v4__sc3_full_scene_3d_v4@2.0.0","alpine_sc3_full_scene_lane_3d_v4__sc3_full_scene_3d_100frames_v4@2.0.0"]},{"p":"SC3 Highway","s":"Backup","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["v4_sc3_full_scene_3d_lanes_parallel_labeling"]},{"p":"SC3 Highway","s":"Backup","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["sc3_full_scene_lane_lidar_parallel_labeling"]},{"p":"Relabel Peds","s":"Complete","m":"MSL Relabel FP+QA","q":["v4_relabel_peds_11_25","v3_relabel_peds_11_25"]},{"p":"Relabel Peds","s":"Complete","m":"MSL Relabel FP+QA","q":["v4_relabel_peds_11_25","v3_relabel_peds_11_25"]},{"p":"Alpine 3D+Map","s":"Complete","m":"Lane (FP +QA)","q":["alpine_full_scene_3d_lanes__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"Debris SC3 3D only","s":"Complete","m":"Lidar FP + QA","q":["debris_sc3_full_scene_3d_only__sc3_full_scene_3d_100frames_v4@2.1.0"]},{"p":"OLR","s":"Complete","m":"Lane (FP +QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"OLR","s":"Complete","m":"Lane (FP +QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"OLR-Lanes only","s":"Complete","m":"Lane (FP +QA)","q":["olr_lanes_only_labeling__sc3_full_scene_lanes_v4@2.0.0"]},{"p":"OLR","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"OLR","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"MSL Relabeling","s":"Complete","m":"Lidar FP + QA","q":["r2s_sc3_3d_labeling"]},{"p":"MSL Relabeling","s":"Complete","m":"Lidar FP + QA","q":["sc3_full_scene_highway_mapless_filtered_3d_lanes"]},{"p":"Adhoc","s":"Complete","m":"Lane labeling FP","q":["lppv2_pre_production_audit__sc3_full_scene_mapless_lanes_3d_v4_em4@1.1.2"]},{"p":"OLR-Lanes only","s":"Complete","m":"Lane (FP +QA)","q":["olr_lanes_only_labeling__sc3_full_scene_lanes_v4@2.0.0"]},{"p":"OLR","s":"Complete","m":"Lane (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"OLR","s":"Complete","m":"Lane (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.1.0"]},{"p":"OLR","s":"Complete","m":"Lidar + Lane (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.0.0","r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v3@2.0.0"]},{"p":"OLR","s":"Complete","m":"Lidar + Lane (FP+QA)","q":["r2s_sc3_3d_labeling__sc3_full_scene_lanes_3d_v4@2.0.0"]},{"p":"OR-Lanes only","s":"Complete","m":"Lane (FP +QA)","q":["olr_lanes_only_labeling__sc3_full_scene_lanes_v4@2.0.0"]},{"p":"Relabel","s":"Complete","m":"MSL Relabeling FP only","q":["metric tag- Relabel_Yaw_10.9"]},{"p":"R2S Animals","s":"Complete","m":"Lidar (FP + QA)","q":["r2s_sc3_animal_labeling_3d_only__r2s_sc3_partial_scene_animals_3d_v4"]},{"p":"Relabel deris","s":"Complete","m":"SellRelabling","q":["relabel_debris_10_5"]},{"p":"Open Loop Replay","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling"]},{"p":"Open Loop Replay","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling"]},{"p":"SC3Alpine","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["alpine_sc3_full_scene_3d_lanes_parallel_labeling","metric tag: alpine_radar_8_11"]},{"p":"Open Loop Replay","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling"]},{"p":"SC3Alpine","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["alpine_sc3_full_scene_3d_lanes_parallel_labeling"]},{"p":"Sc3 MPG","s":"Complete","m":"Lidar+Lane","q":["mpg_sc3_full_scene_mapless_3d_lanes"]},{"p":"SC3Alpine","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["alpine_sc3_full_scene_3d_lanes_parallel_labeling"]},{"p":"Sc3 MPG","s":"Complete","m":"Lidar+Lane","q":["mpg_sc3_full_scene_mapless_3d_lanes"]},{"p":"Open Loop Replay","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling"]},{"p":"Open Loop Replay","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["r2s_sc3_3d_labeling"]},{"p":"Test Batch","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["test_sc3_full_scene_lane_3d_parallel_labeling"]},{"p":"SC3 Highway","s":"Complete","m":"Lidar stage (3Dlabeling) FP+QA) Image stage (Lane labeling)","q":["sc3_full_scene_highway_mapless_filtered_3d_lanes"]},{"p":"SC3 Highway","s":"Complete","m":"Lidar stage (lane line labeling) Relabeling stage (3D labeling) FP+QA","q":["sc3_full_scene_highway_lanes_first_lidar_labeling"]},{"p":"SC3 Highway","s":"Complete","m":"Lidar Labeling (FP+QA) Lane Labeling (FP+QA)","q":["sc3_full_scene_lane_lidar_parallel_labeling"]},{"p":"SC3 Highway","s":"Complete","m":"Lane+Lidar(FP+QA)","q":["sc3_full_scene_lane_lidar_parallel_labeling"]},{"p":"SC3 Highway","s":"Complete","m":"Lidar stage (3Dlabeling) FP+QA Relabeling stage (lane labeling)","q":["sc3_full_scene_highway_lidar_only_labeling"]},{"p":"SC3 Highway","s":"Complete","m":"All","q":["sc3_full_scene_highway_mapless_filtered_3d_lanes"]},{"p":"SC3 Highway Mapless","s":"Complete","m":"Lidar","q":["sc3_full_scene_highway_mapless_3d_lanes"]},{"p":"SC3 Highway Mapless (test batch)","s":"Complete","m":"Lidar","q":["sc3_full_scene_highway_mapless_3d_lanes"]},{"p":"Map Line Relabeling","s":"Complete","m":"Map line labeling","q":["Relabeling QA & FP > a110_full_scene_mapless_labeling"]},{"p":"Map Line Relabeling","s":"Complete","m":"Map line labeling","q":["Relabeling QA & FP > a110_full_scene_mapless_labeling"]},{"p":"SC3 FlexQ","s":"Complete","m":"flexQ","q":["ObjectInDriveableArea"]},{"p":"SC3 Highway Mapless","s":"Complete","m":"Lidar","q":["sc3_full_scene_highway_mapless_3d_lanes"]},{"p":"SC3 maplines labeling","s":"Complete","m":"Lidar","q":["sc3_highway_maplines_labeling"]},{"p":"Lane Line","s":"Complete","m":"Lidar","q":["Assessment tasks"]},{"p":"Highway Signs","s":"Complete","m":"Lidar","q":["a110_highway_traffic_signs_unmapped"]},{"p":"Highway Signs Audit","s":"Complete","m":"Lidar+Image","q":["highway_traffic_signs_2025"]},{"p":"A110 Highway Sign Labeling","s":"Complete","m":"Lidar+Image","q":["a110_highway_traffic_signs_track3_2025"]},{"p":"A110 Highway Labeling","s":"Complete","m":"Lidar","q":["a110_highway_labeling_fss"]},{"p":"Highway FSS","s":"Complete","m":"Lidar","q":["a110-full-scene-highway-3d-sample-batch-v1"]},{"p":"Weekly FSS Testmart","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames_testmart"]},{"p":"A110 FSS","s":"Complete","m":"Lidar + Image","q":["a110_full_scene_lidar_image_max_range_200_frames_exp"]},{"p":"FSS 2D/3D","s":"Complete","m":"Lidar + Image","q":["a110_full_scene_lidar_image_max_range_200_frames_priority"]},{"p":"FSS 3D relabeling","s":"Complete","m":"Lidar + Radar","q":["MSL Relabeling > non-audit > a110_full_scene_standard_lidar_relabel_4_15","MSL Relabeling QA > a110_full_scene_standard_lidar_relabel_4_15"]},{"p":"FSS 3D/2D 5 Frames","s":"Complete","m":"Lidar + image","q":["MSL Relabeling > non-audit > a110_fss_lidar_image_relabel_5frames_GTO_844","MSL Relabeling QA > a110_fss_lidar_image_relabel_5frames_GTO_844"]},{"p":"CZ/LCZ w/ Objects","s":"Complete","m":"Lidar","q":["a110_construction_and_lane_closed_zones_with_objects_lidar_100m_roi_200_frames"]},{"p":"CZ only","s":"Complete","m":"Lidar","q":["a110_construction_zones_only_without_objects_lidar_100m_roi_200_frames"]},{"p":"UNF Rhino","s":"Complete","m":"Lidar + image (surround camera only)","q":["a110_ultra_near_field_rhino_lidar_surround_cameras_20m_200_frames"]},{"p":"FSS Rhino","s":"Complete","m":"Lidar + Radar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"FSS - 2","s":"Complete","m":"Lidar + Radar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"Traffic Signs","s":"Complete","m":"Lidar + Image","q":["a110_traffic_signs_lidar_image_80m_200_frames"]},{"p":"FSS","s":"Complete","m":"Lidar + Radar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"Rhino FSS","s":"Complete","m":"Lidar/Rhino","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"Rhino UNF 3D","s":"Complete","m":"Lidar/Rhino","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames"]},{"p":"LC/CZ","s":"Complete","m":"Lidar","q":["a110_construction_and_lane_closed_zones_lidar_100m_roi_200_frames"]},{"p":"FSS batch 1","s":"Complete","m":"Lidar/Radar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"FSS Rhino Priority Batch 1","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"UNF CC","s":"Complete","m":"Lidar + Image (Surround only)","q":["a110_ultra_near_field_rhino_lidar_surround_cameras_20m_200_frames"]},{"p":"FSS Rhino Priority Batch 3","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"FSS Rhino Priority Batch 2","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"FSS 2 Segments","s":"Complete","m":"Lidar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"FSS 3D","s":"Complete","m":"Image","q":["a110_full_scene_lidar_image_max_range_200_frames_priority"]},{"p":"EMV","s":"Complete","m":"Lidar","q":["a110_emv_lidar_150m_roi_or_track_only_200_frames"]},{"p":"FSS batch 3 with Variable Box","s":"Complete","m":"Lidar/Radar","q":["a110_full_scene_lidar_max_range_200_frames_priority"]},{"p":"School Bus","s":"Complete","m":"Lidar","q":["a110_active_school_bus_lidar_150m_200_frames"]},{"p":"FSS 3D/2D","s":"Complete","m":"Lidar + Image","q":["gs_fss_lidar_image"]},{"p":"FSS Rhino","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"EMV","s":"Complete","m":"Lidar","q":["a110_emv_lidar_150m_roi_or_track_only_200_frames"]},{"p":"Puddle Zones","s":"Complete","m":"Lidar","q":["a110_puddle_zone_labeling_rhino_lidar_50m_200_frames"]},{"p":"UNF Rhino 3D","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames_priority"]},{"p":"UNF Rhino 3D Batch 2","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames"]},{"p":"4 FSS 3D segments","s":"Complete","m":"Lidar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"NCO Unified","s":"Complete","m":"Lidar only","q":["a110_nco_unified_lidar_image_150m_roi_200_frames"]},{"p":"NCO Unified Rhino","s":"Complete","m":"Lidar only","q":["a110_nco_unified_rhino_lidar_image_150m_roi_200_frames"]},{"p":"OVD","s":"Complete","m":"Lidar","q":["a110_ovd_lidar_150m_roi_200_frames"]},{"p":"EMV Police Motorcycles","s":"Complete","m":"Lidar","q":["a110_emv_police_motorcycle_lidar_150m_roi_or_track_only_200_frames"]},{"p":"UNF Rhino Batch 1","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames"]},{"p":"FSS Rhino","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"UNF Regular","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_lidar_20m_200_frames_priority"]},{"p":"UNF Rhino Batch 2","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames_priority"]},{"p":"UNF Rhino Batch 3","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_rhino_lidar_20m_200_frames_priority"]},{"p":"UNF Regular Batch 2","s":"Complete","m":"Lidar","q":["a110_ultra_near_field_lidar_20m_200_frames_priority"]},{"p":"FSS batch 1","s":"Complete","m":"Lidar/Radar","q":["a110_full_scene_lidar_radar_max_range_200_frames"]},{"p":"Traffic Lights 200 Frames","s":"Complete","m":"Image","q":["a110_traffic_lights_image_150m_200_frames"]},{"p":"FSS 3D/2D","s":"Complete","m":"Lidar/image","q":["a110_full_scene_lidar_image_max_range_200_frames_priority"]},{"p":"FSS Auto","s":"Complete","m":"Lidar/Radar","q":["a110_peds_on_ground_lidar_max_range_200_frames_auto_ingestion"]},{"p":"FSS Rhino","s":"Complete","m":"Lidar/Radar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"Traffic Signs","s":"Complete","m":"Lidar + Image","q":["a110_traffic_signs_rhino_lidar_image_80m_200_frames"]},{"p":"FSS 3D/2D + surround","s":"Complete","m":"Lidar + Image + Surround","q":["a110_full_scene_lidar_image_with_surround_max_range_200_frames_priority"]},{"p":"FSS Surround Only","s":"Complete","m":"Surround only","q":["MSL Relabeling >a110_full_scene_lidar_image_with_surround_max_range_200_frames_for_CVF","MSL Relabeling QA > a110_full_scene_lidar_image_with_surround_max_range_200_frames_for_CVF"]},{"p":"FSS 3D","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames_testmart"]},{"p":"FSS Test","s":"Complete","m":"Lidar","q":["a110_full_scene_rhino_lidar_max_range_200_frames"]},{"p":"FH/CT Batch 1","s":"Complete","m":"Lidar","q":["a110_firehose_segmentation_with_full_scene_standard_lidar_200_frames"]},{"p":"FH/CT Batch 2 + FSS","s":"Complete","m":"Lidar","q":["a110_firehose_segmentation_with_full_scene_standard_lidar_200_frames"]},{"p":"FSS Pits","s":"Complete","m":"Lidar","q":["a110_pits_with_full_scene_standard"]}]};
+function cl(x){return String(x==null?'':x).replace(/\r/g,'').trim()}
+function parseCSV(t){
+  var rows=[],row=[],f='',q=false;
+  for(var i=0;i<t.length;i++){
+    var c=t.charAt(i);
+    if(q){if(c==='"'){if(t.charAt(i+1)==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(f);f=''}
+    else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}
+    else if(c!=='\r')f+=c;
+  }
+  row.push(f);rows.push(row);return rows;
+}
+function rowsToData(rows){
+  var hi=-1,cp=-1,cq=-1,cm=-1,i,k;
+  for(i=0;i<rows.length&&hi<0;i++){
+    var h=rows[i].map(function(x){return cl(x).toLowerCase()}),p=h.indexOf('project'),q=-1;
+    for(k=0;k<h.length;k++)if(h[k].indexOf('queue')===0){q=k;break}
+    if(p>=0&&q>=0){hi=i;cp=p;cq=q;cm=h.indexOf('modality')}
+  }
+  if(hi<0)return null;
+  var sec='Active',out=[];
+  for(i=hi+1;i<rows.length;i++){
+    var r=rows[i],a=cl(r[0]),pj=cl(r[cp]).replace(/\s+/g,' '),qs=cl(r[cq]);
+    if(!pj&&!qs){if(/^backup projects?/i.test(a))sec='Backup';else if(/^complete projects?/i.test(a))sec='Complete';continue}
+    var qq=[];
+    String(r[cq]==null?'':r[cq]).split(/\n/).forEach(function(l){
+      l=cl(l);
+      if(l&&!/https?:/i.test(l)&&l.length<=160&&(l.split(' ').length-1)<=6&&qq.indexOf(l)<0)qq.push(l);
+    });
+    if(!pj||!qq.length)continue;
+    out.push({p:pj,s:sec,m:cm>=0?cl(r[cm]).replace(/\s+/g,' '):'',q:qq});
+  }
+  return out;
+}
+function wsRows(ws){
+  var rows=[],n=Math.min(ws.columnCount,40);
+  ws.eachRow({includeEmpty:true},function(row){
+    var a=[];for(var c=1;c<=n;c++){var v=row.getCell(c);a.push(v&&v.text!=null?String(v.text):'')}
+    rows.push(a);
+  });
+  return rows;
+}
+function xlsxToRows(E,buf){
+  var wb=new E.Workbook();
+  return wb.xlsx.load(buf).then(function(){
+    var sheets=wb.worksheets.slice().sort(function(a,b){return (/active/i.test(b.name)?1:0)-(/active/i.test(a.name)?1:0)});
+    for(var i=0;i<sheets.length;i++){var rows=wsRows(sheets[i]);if(rowsToData(rows))return rows}
+    throw new Error('No “Project” / “Queue / Deliverable” columns found in this file.');
+  });
+}
+
+var PKEY='meti_projects_v1',PROJ={},PLIST=[],RANK={Active:0,Backup:1,Complete:2},PD=loadPD();
+function loadPD(){
+  try{var j=JSON.parse(localStorage.getItem(PKEY));if(j&&Array.isArray(j.rows)&&j.rows.length)return j}catch(e){}
+  return{rows:PROJ_DEFAULT.rows,src:'Built-in snapshot',ts:PROJ_DEFAULT.ts,incl:false};
+}
+function savePD(){try{localStorage.setItem(PKEY,JSON.stringify(PD))}catch(e){}}
+function nk(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim()}
+function rebuildProj(){
+  PROJ={};PLIST=[];
+  PD.rows.forEach(function(r){
+    if(r.s==='Complete'&&!PD.incl)return;
+    var k=nk(r.p);if(!k)return;
+    var p=PROJ[k];
+    if(!p){p=PROJ[k]={key:k,name:r.p,sec:r.s,queues:[]};PLIST.push(p)}
+    else if(RANK[r.s]<RANK[p.sec])p.sec=r.s;
+    r.q.forEach(function(q){if(p.queues.indexOf(q)<0)p.queues.push(q)});
+  });
+}
+function campMode(r){return(r.cm||(r.camp&&!PROJ[nk(r.camp)]))?'manual':'list'}
+function campCell(r){
+  var m=campMode(r),p=m==='list'?PROJ[nk(r.camp)]:null,GL={Active:'Active projects',Backup:'Backup projects',Complete:'Completed projects'};
+  var h='<div class="pk"><select data-f="campSel"><option value="">— choose campaign —</option>';
+  ['Active','Backup','Complete'].forEach(function(g){
+    var l=PLIST.filter(function(x){return x.sec===g});if(!l.length)return;
+    h+='<optgroup label="'+GL[g]+'">'+l.map(function(x){return '<option value="'+esc(x.key)+'"'+(p&&p.key===x.key?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</optgroup>';
+  });
+  h+='<option value="__m"'+(m==='manual'?' selected':'')+'>✍ Manual entry…</option></select>';
+  if(m==='manual')h+='<input data-f="camp" placeholder="Type campaign" value="'+esc(r.camp)+'">';
+  return h+'</div>';
+}
+function queueCell(r){
+  if(campMode(r)==='manual')return '<input data-f="queue" class="q" placeholder="Type queue" value="'+esc(r.queue)+'">';
+  var p=PROJ[nk(r.camp)];
+  if(!p)return '<select data-f="queueSel" disabled><option>Choose a campaign first</option></select>';
+  var qm=r.qm||(r.queue&&p.queues.indexOf(r.queue)<0);
+  var h='<div class="pk"><select data-f="queueSel"><option value="">— choose queue —</option>'+
+    p.queues.map(function(q){return '<option value="'+esc(q)+'"'+(!qm&&q===r.queue?' selected':'')+'>'+esc(q)+'</option>'}).join('')+
+    '<option value="__m"'+(qm?' selected':'')+'>✍ Manual entry…</option></select>';
+  if(qm)h+='<input data-f="queue" class="q" placeholder="Type queue" value="'+esc(r.queue)+'">';
+  return h+'</div>';
+}
+function handlePick(r,f,v){
+  if(f==='campSel'){
+    if(v==='__m'){r.cm=true}
+    else if(v===''){r.camp='';r.cm=false;r.queue='';r.qm=false}
+    else{
+      var p=PROJ[v];if(!p)return;
+      r.camp=p.name;r.cm=false;
+      if(!r.qm&&p.queues.indexOf(r.queue)<0)r.queue='';
+      if(!r.queue&&p.queues.length===1){r.queue=p.queues[0];r.qm=false}
+    }
+  }else{
+    if(v==='__m'){r.qm=true}else{r.qm=false;r.queue=v}
+  }
+  save();render();
+  if(v==='__m'){
+    var tr=document.querySelector('tr[data-id="'+r.id+'"]'),inp=tr&&tr.querySelector('input[data-f="'+(f==='campSel'?'camp':'queue')+'"]');
+    if(inp)inp.focus();
+  }
+}
+function plMsg(t,cls){var m=$('#pl-msg');m.textContent=t;m.className='msg'+(cls?' '+cls:'')}
+function plInfo(){
+  var qn=0;PLIST.forEach(function(p){qn+=p.queues.length});
+  $('#pl-info').textContent=PLIST.length+' campaigns · '+qn+' queues · '+PD.src+' · '+new Date(PD.ts).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  $('#pl-incl').checked=!!PD.incl;
+}
+function applyRows(rows,src){
+  var d=rowsToData(rows);
+  if(!d||!d.length)throw new Error('No “Project” / “Queue / Deliverable” columns found in this data.');
+  PD={rows:d,src:src,ts:Date.now(),incl:PD.incl};savePD();rebuildProj();plInfo();render();
+  plMsg('Loaded '+PLIST.length+' campaigns from '+src+'.','ok');
+}
+function plErr(x){plMsg(x&&x.message?x.message:'Could not read the data.','err')}
+$('#pl-incl').addEventListener('change',function(e){PD.incl=e.target.checked;savePD();rebuildProj();plInfo();render()});
+$('#pl-refresh').addEventListener('click',function(){
+  var b=this;b.disabled=true;plMsg('Fetching the sheet…');
+  fetch('https://docs.google.com/spreadsheets/d/'+GS.id+'/gviz/tq?tqx=out:csv&gid='+GS.gid)
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()})
+    .then(function(t){if(/^\s*<(!doctype|html)/i.test(t))throw new Error('login page');applyRows(parseCSV(t.replace(/^\ufeff/,'')),'Google Sheet (live)')})
+    .catch(function(){plMsg('Could not read the sheet directly (it is probably not public). In Google Sheets use File → Download → .xlsx (or .csv) for the “Active Projects” tab, then press “Import file”.','err')})
+    .then(function(){b.disabled=false});
+});
+$('#pl-import').addEventListener('click',function(){$('#pl-file').click()});
+$('#pl-file').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;
+  var isX=/\.xlsx$/i.test(f.name),rd=new FileReader();
+  rd.onload=function(){
+    try{
+      if(isX)loadExcelJS().then(function(E){return xlsxToRows(E,rd.result)}).then(function(rows){applyRows(rows,'File: '+f.name)}).catch(plErr);
+      else applyRows(parseCSV(String(rd.result).replace(/^\ufeff/,'')),'File: '+f.name);
+    }catch(x){plErr(x)}
+  };
+  if(isX)rd.readAsArrayBuffer(f);else rd.readAsText(f);
+  e.target.value='';
+});
 
 /* ---------- Export to Google Sheet (.xlsx) – built only from the queues in the tool ---------- */
 function r4(x){return Math.round(x*1e4)/1e4}
@@ -561,7 +729,7 @@ $('#rst').addEventListener('click',function(){
   if(confirm('Reset everything to the original sheet values?')){S=clone(DEF);save();syncSettings();render()}
 });
 
-syncSettings();render();
+rebuildProj();plInfo();syncSettings();render();
 })();
 </script>
 </body>
